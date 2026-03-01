@@ -62,13 +62,16 @@ function MapResizer({ isActive }) {
 // ─── Route geometry cache (module-level — survives tab switches/re-renders) ───
 const _routeCache = new Map();
 
-// ─── Fetch real road geometry from OSRM (only in OSRM distance mode) ─────────
+// Backend proxy base — avoids direct browser→OSRM calls which are blocked in production
+const _API_BASE = import.meta.env.VITE_API_BASE || "/api";
+
+// ─── Fetch real road geometry via backend OSRM proxy ─────────────────────────
 // Optimisations:
 //   1. Module-level cache — same route is never re-fetched in a session.
 //   2. Waypoint cap (8 max) — sending 17 coords to OSRM is exponentially slower;
 //      we sample evenly, always keeping first and last point.
 //   3. overview=simplified — coarser polyline but fine for a map; smaller & faster.
-//   4. 8s AbortController timeout — falls back to straight lines instead of hanging.
+//   4. 12s AbortController timeout — falls back to straight lines instead of hanging.
 async function fetchRoute(coordinates) {
   // 1. Cache lookup
   const cacheKey = coordinates.map((c) => `${c[0].toFixed(5)},${c[1].toFixed(5)}`).join("|");
@@ -87,12 +90,12 @@ async function fetchRoute(coordinates) {
     coords = sampled;
   }
 
-  // 3. Fetch with 8s timeout
+  // 3. Fetch via backend proxy (avoids CORS/rate-limit issues with public OSRM from production)
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
   try {
     const coordStr = coords.map((c) => `${c[1]},${c[0]}`).join(";");
-    const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=simplified&geometries=geojson`;
+    const url = `${_API_BASE}/route-geometry?coords=${encodeURIComponent(coordStr)}`;
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timeoutId);
     const data = await res.json();
