@@ -550,6 +550,29 @@ router.get("/results/:jobId", (req, res) => {
   return optimizationController.getJobResult(req, res);
 });
 
+// ─── GET /api/route-geometry — OSRM route geometry proxy ─────────────────────
+// The public OSRM demo server is often blocked or rate-limited from browser
+// origins in production CDN environments. This proxy routes the call through
+// the backend container, which has direct OSRM network access.
+
+router.get("/route-geometry", async (req, res) => {
+  const { coords } = req.query;
+  if (!coords) return res.status(400).json({ error: "coords required" });
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=simplified&geometries=geojson`;
+    const response = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeoutId);
+    const data = await response.json();
+    res.json(data);
+  } catch {
+    clearTimeout(timeoutId);
+    res.status(502).json({ code: "Error", message: "OSRM route geometry unavailable" });
+  }
+});
+
 // ─── Other endpoints ─────────────────────────────────────────────────────────
 
 router.get("/optimize/:jobId/status", optimizationController.getJobStatus);
