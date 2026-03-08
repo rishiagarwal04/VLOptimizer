@@ -55,8 +55,8 @@ using json = nlohmann::json;
 using namespace std;
 
 constexpr int SEED = 42;
-constexpr int MAX_REQUESTS_SUPPORTED = 100;
-constexpr int MAX_VEHICLES_SUPPORTED = 30;
+constexpr int MAX_REQUESTS_SUPPORTED = 300;
+constexpr int MAX_VEHICLES_SUPPORTED = 300;
 constexpr int REQUEST_SLOT_CAPACITY = MAX_REQUESTS_SUPPORTED + 5;
 
 struct Location { 
