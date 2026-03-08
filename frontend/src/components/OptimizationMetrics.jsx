@@ -18,7 +18,7 @@ export default function OptimizationMetrics({ solution }) {
   const totalDistance = summary.totalDistance || metrics.totalDistance || 0;
   const totalTime = summary.totalTime || metrics.totalTime || 0;
   const totalCost =
-    summary.globalCost || summary.totalCost || metrics.totalCost || 0;
+    summary.objectiveCost || summary.globalCost || summary.totalCost || metrics.totalCost || 0;
   const avgCostPerRequest = requestsServed > 0 ? totalCost / requestsServed : 0;
 
   const cards = [

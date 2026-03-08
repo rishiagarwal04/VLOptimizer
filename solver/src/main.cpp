@@ -4,7 +4,7 @@
  * 
  * Algorithm: 4-Phase Metaheuristic (designed for minimum cost, every run)
  *   Phase 1: Solomon I1 Greedy Constructive Heuristic (up to 20 restarts, deadline-bounded)
- *   Phase 2: Simulated Annealing — terminates by maxNoImprove (deterministic with seed=42)
+ *   Phase 2: Simulated Annealing — terminates by maxNoImprove (deterministic with seed=SEED)
  *   Phase 3: Adaptive Large Neighborhood Search (ALNS) — 3 destroy strategies + regret-2 repair
  *   Phase 4: Post-ALNS SA Polish — fine-grained local search from ALNS best solution
  *
@@ -54,6 +54,11 @@
 using json = nlohmann::json;
 using namespace std;
 
+constexpr int SEED = 42;
+constexpr int MAX_REQUESTS_SUPPORTED = 100;
+constexpr int MAX_VEHICLES_SUPPORTED = 30;
+constexpr int REQUEST_SLOT_CAPACITY = MAX_REQUESTS_SUPPORTED + 5;
+
 struct Location { 
     double lat, lon; 
     
@@ -99,6 +104,28 @@ struct Stop {
     double waitTime{0};        // Time spent waiting for time window to open
 };
 
+struct PenaltyBreakdown {
+    double earlyArrival{0};
+    double lateArrival{0};
+    double sharing{0};
+    double vehiclePreference{0};
+    double maxDelay{0};
+    double unassigned{0};
+
+    double total() const {
+        return earlyArrival + lateArrival + sharing + vehiclePreference + maxDelay + unassigned;
+    }
+
+    void add(const PenaltyBreakdown& other) {
+        earlyArrival += other.earlyArrival;
+        lateArrival += other.lateArrival;
+        sharing += other.sharing;
+        vehiclePreference += other.vehiclePreference;
+        maxDelay += other.maxDelay;
+        unassigned += other.unassigned;
+    }
+};
+
 struct Route {
     int vehicleId{-1};
     vector<Stop> stops;
@@ -107,6 +134,7 @@ struct Route {
     double totalCost{0};       // Monetary cost (distance * costPerKm)
     double penaltyCost{0};     // Penalty cost for constraint violations
     double totalRouteCost{0};  // wCost*moneyCost + wTime*totalTime + penaltyCost
+    PenaltyBreakdown penaltyBreakdown;
 };
 
 struct Solution {
@@ -115,6 +143,7 @@ struct Solution {
     double totalMoneyCost{0};
     double totalPenaltyCost{0};
     double globalCost{0};
+    PenaltyBreakdown penaltyBreakdown;
 };
 
 // Baseline data for comparison
@@ -269,10 +298,27 @@ struct RouteEvaluation {
     double moneyCost{0};
     double penaltyCost{0};
     double totalCost{0};
+    PenaltyBreakdown penaltyBreakdown;
     vector<double> arrivalTimes;
     vector<double> waitTimes;
     string infeasibilityReason;
 };
+
+bool shouldTreatSharingAsHardConstraint() {
+    return gCtx.sharingViolationPenalty >= gCtx.unassignedPenalty;
+}
+
+int countSharingViolations(const bool activePassengers[], int activeCount, const vector<Request>& reqs) {
+    if (activeCount <= 1) return 0;
+
+    int violations = 0;
+    for (size_t reqId = 0; reqId < reqs.size(); ++reqId) {
+        if (activePassengers[reqId] && activeCount > reqs[reqId].sharingLimit) {
+            ++violations;
+        }
+    }
+    return violations;
+}
 
 RouteEvaluation evaluateRoute(const Route& r, const Vehicle& v, const vector<Request>& reqs) {
     RouteEvaluation eval;
@@ -280,7 +326,7 @@ RouteEvaluation evaluateRoute(const Route& r, const Vehicle& v, const vector<Req
 
     // First check pickup-before-dropoff constraint
     // Use flat bool array — fits in L1 cache (max 200 requests)
-    bool pickedUp[205] = {};
+    bool pickedUp[REQUEST_SLOT_CAPACITY] = {};
     for (const auto& stop : r.stops) {
         if (stop.type == PICKUP) {
             pickedUp[stop.reqId] = true;
@@ -299,7 +345,7 @@ RouteEvaluation evaluateRoute(const Route& r, const Vehicle& v, const vector<Req
 
     int currentLoad = 0;
     // Flat bool array for active passengers — L1-cache friendly
-    bool activePassengers[205] = {};
+    bool activePassengers[REQUEST_SLOT_CAPACITY] = {};
     int activeCount = 0;  // Number of currently active passengers
 
     for (size_t i = 0; i < r.stops.size(); ++i) {
@@ -326,7 +372,9 @@ RouteEvaluation evaluateRoute(const Route& r, const Vehicle& v, const vector<Req
         
         // 3. Waiting penalty (opportunity cost)
         if (waitTime > 0) {
-            eval.penaltyCost += waitTime * gCtx.earlyArrivalPenaltyPerMin;
+            double earlyPenalty = waitTime * gCtx.earlyArrivalPenaltyPerMin;
+            eval.penaltyBreakdown.earlyArrival += earlyPenalty;
+            eval.penaltyCost += earlyPenalty;
         }
         
         // 4. Update load and check constraints
@@ -346,17 +394,21 @@ RouteEvaluation evaluateRoute(const Route& r, const Vehicle& v, const vector<Req
             if (req.vehiclePreference != "any" && v.type != "any" &&
                 !v.type.empty() && req.vehiclePreference != v.type &&
                 req.vehiclePreference != v.category) {
+                eval.penaltyBreakdown.vehiclePreference += gCtx.vehiclePrefViolationPenalty;
                 eval.penaltyCost += gCtx.vehiclePrefViolationPenalty;
             }
 
             // SOFT CONSTRAINT: Sharing limit
-            // Check if adding this passenger exceeds any active passenger's sharing limit
-            for (size_t ai = 0; ai < r.stops.size(); ++ai) {
-                if (r.stops[ai].type == PICKUP && activePassengers[r.stops[ai].reqId]) {
-                    if (activeCount > reqs[r.stops[ai].reqId].sharingLimit) {
-                        eval.penaltyCost += gCtx.sharingViolationPenalty;
-                    }
+            int sharingViolations = countSharingViolations(activePassengers, activeCount, reqs);
+            if (sharingViolations > 0) {
+                if (shouldTreatSharingAsHardConstraint()) {
+                    eval.feasible = false;
+                    eval.infeasibilityReason = "Sharing limit exceeded";
+                    return eval;
                 }
+                double sharingPenalty = sharingViolations * gCtx.sharingViolationPenalty;
+                eval.penaltyBreakdown.sharing += sharingPenalty;
+                eval.penaltyCost += sharingPenalty;
             }
 
         } else {  // DROPOFF
@@ -372,10 +424,22 @@ RouteEvaluation evaluateRoute(const Route& r, const Vehicle& v, const vector<Req
             double maxDelay = gCtx.getMaxDelay(req.priority);
             double toleranceDeadline = req.lateTime + maxDelay;
             
+            if (currentTime > req.lateTime) {
+                double latenessWithinWindow = min(currentTime, toleranceDeadline) - req.lateTime;
+                if (latenessWithinWindow > 0) {
+                    double latePenalty = latenessWithinWindow * gCtx.lateArrivalPenaltyPerMin;
+                    eval.penaltyBreakdown.lateArrival += latePenalty;
+                    eval.penaltyCost += latePenalty;
+                }
+            }
+
             if (currentTime > toleranceDeadline) {
                 // Exceeds tolerance - severe penalty
                 double excessLateness = currentTime - toleranceDeadline;
-                eval.penaltyCost += excessLateness * gCtx.maxDelayViolationPenalty / 100.0 * getPriorityWeight(req.priority);
+                double maxDelayPenalty =
+                    excessLateness * gCtx.maxDelayViolationPenalty / 100.0 * getPriorityWeight(req.priority);
+                eval.penaltyBreakdown.maxDelay += maxDelayPenalty;
+                eval.penaltyCost += maxDelayPenalty;
             }
             // else: within L_i or within tolerance window - NO PENALTY
         }
@@ -387,6 +451,7 @@ RouteEvaluation evaluateRoute(const Route& r, const Vehicle& v, const vector<Req
     
     eval.totalTime = currentTime - v.availabilityTime;
     eval.moneyCost = eval.totalDist * v.costPerKm;
+    eval.penaltyCost = eval.penaltyBreakdown.total();
     eval.totalCost = (eval.moneyCost * gCtx.wCost) + (eval.totalTime * gCtx.wTime) + eval.penaltyCost;
     
     return eval;
@@ -398,7 +463,7 @@ bool isRouteFeasible(const Route& r, const Vehicle& v, const vector<Request>& re
 
     // CRITICAL: Check pickup-before-dropoff constraint first
     // Flat bool array — avoids heap allocation on every call (huge speedup in inner loops)
-    bool pickedUp[205] = {};
+    bool pickedUp[REQUEST_SLOT_CAPACITY] = {};
     for (const auto& stop : r.stops) {
         if (stop.type == PICKUP) {
             pickedUp[stop.reqId] = true;
@@ -413,6 +478,8 @@ bool isRouteFeasible(const Route& r, const Vehicle& v, const vector<Request>& re
     Location currentLoc = v.startLoc;
     double speedKmph = (v.speed > 0) ? v.speed : gCtx.defaultSpeedKmph;
     int currentLoad = 0;
+    bool activePassengers[REQUEST_SLOT_CAPACITY] = {};
+    int activeCount = 0;
     
     for (const auto& stop : r.stops) {
         const Request& req = reqs[stop.reqId];
@@ -426,9 +493,17 @@ bool isRouteFeasible(const Route& r, const Vehicle& v, const vector<Request>& re
                 currentTime = req.earlyTime;
             }
             currentLoad += req.load;
+            activePassengers[stop.reqId] = true;
+            ++activeCount;
             if (currentLoad > v.capacity) return false;
+            if (shouldTreatSharingAsHardConstraint() &&
+                countSharingViolations(activePassengers, activeCount, reqs) > 0) {
+                return false;
+            }
         } else {
             currentLoad -= req.load;
+            activePassengers[stop.reqId] = false;
+            --activeCount;
             if (strictTimeCheck) {
                 double maxDelay = gCtx.getMaxDelay(req.priority);
                 if (currentTime > req.lateTime + maxDelay) {
@@ -449,10 +524,12 @@ bool isRouteFeasible(const Route& r, const Vehicle& v, const vector<Request>& re
 void evaluateSolution(Solution& sol, const vector<Vehicle>& vehicles, const vector<Request>& reqs) {
     sol.totalMoneyCost = 0;
     sol.totalPenaltyCost = 0;
+    sol.penaltyBreakdown = {};
     
     for (auto& route : sol.routes) {
         if (route.stops.empty()) {
             route.totalDist = route.totalTime = route.totalCost = route.penaltyCost = route.totalRouteCost = 0;
+            route.penaltyBreakdown = {};
             continue;
         }
         
@@ -462,6 +539,7 @@ void evaluateSolution(Solution& sol, const vector<Vehicle>& vehicles, const vect
         route.totalCost = eval.moneyCost;
         route.penaltyCost = eval.penaltyCost;
         route.totalRouteCost = eval.totalCost;
+        route.penaltyBreakdown = eval.penaltyBreakdown;
         
         // Update stop arrival times
         for (size_t i = 0; i < route.stops.size() && i < eval.arrivalTimes.size(); ++i) {
@@ -470,11 +548,12 @@ void evaluateSolution(Solution& sol, const vector<Vehicle>& vehicles, const vect
         }
         
         sol.totalMoneyCost += eval.moneyCost;
-        sol.totalPenaltyCost += eval.penaltyCost;
+        sol.penaltyBreakdown.add(eval.penaltyBreakdown);
     }
     
     // Unassigned penalty
-    sol.totalPenaltyCost += sol.unassignedReqs.size() * gCtx.unassignedPenalty;
+    sol.penaltyBreakdown.unassigned += sol.unassignedReqs.size() * gCtx.unassignedPenalty;
+    sol.totalPenaltyCost = sol.penaltyBreakdown.total();
     
     // Calculate total time across all routes (for weighted objective)
     double totalTime = 0;
@@ -636,7 +715,7 @@ void removeRequestFromRoute(Route& r, int reqId) {
 
 vector<int> getRequestsInRoute(const Route& r) {
     // Flat bool array — faster than unordered_set for small request counts
-    bool seen[205] = {};
+    bool seen[REQUEST_SLOT_CAPACITY] = {};
     vector<int> result;
     for (const auto& s : r.stops) {
         if (!seen[s.reqId]) {
@@ -866,7 +945,8 @@ Solution simulatedAnnealing(const Solution& initial, const vector<Request>& reqs
                             const vector<Vehicle>& vehicles, mt19937& gen,
                             Clock::time_point deadline,
                             ostream* convergenceLog = nullptr,
-                            int maxNoImproveOverride = -1) {  // -1 = compute from scale
+                            int maxNoImproveOverride = -1,
+                            int phaseNum = 2) {  // phaseNum: 2=SA warmup, 4=SA polish
 
     Solution current = initial;
     Solution best = initial;
@@ -893,7 +973,7 @@ Solution simulatedAnnealing(const Solution& initial, const vector<Request>& reqs
     int maxIterPerTemp = max(5,  80 / scale);
 
     // maxNoImprove scales purely by problem complexity (not wall-clock).
-    // SA terminates deterministically via this count (seed=42 → same path every run).
+    // SA terminates deterministically via this count (seed=SEED → same path every run).
     // Phase 4 polish passes a smaller override to focus on fine-grained local search.
     int maxNoImprove = (maxNoImproveOverride > 0)? maxNoImproveOverride : max(100, 2000 / scale);  // scale=1→2000, scale=2→1000, scale=12→167
 
@@ -962,8 +1042,9 @@ Solution simulatedAnnealing(const Solution& initial, const vector<Request>& reqs
             if (abs(neighbor.globalCost - current.globalCost) < 1e-9 &&
                 neighbor.unassignedReqs.size() == current.unassignedReqs.size()) {
                 if (convergenceLog) {
-                    (*convergenceLog) << iteration << ',' << current.globalCost << ','
-                                     << best.globalCost << ',' << T << '\n';
+                    (*convergenceLog) << phaseNum << ',' << iteration << ','
+                                     << best.globalCost << ',' << current.globalCost
+                                     << ',' << T << '\n';
                 }
                 continue;
             }
@@ -991,8 +1072,9 @@ Solution simulatedAnnealing(const Solution& initial, const vector<Request>& reqs
             }
 
             if (convergenceLog) {
-                (*convergenceLog) << iteration << ',' << current.globalCost << ','
-                                 << best.globalCost << ',' << T << '\n';
+                (*convergenceLog) << phaseNum << ',' << iteration << ','
+                                 << best.globalCost << ',' << current.globalCost
+                                 << ',' << T << '\n';
             }
         }
 
@@ -1022,7 +1104,8 @@ Solution simulatedAnnealing(const Solution& initial, const vector<Request>& reqs
 
 Solution largeNeighborhoodSearch(const Solution& initial, const vector<Request>& reqs,
                                  const vector<Vehicle>& vehicles, mt19937& gen,
-                                 Clock::time_point deadline) {
+                                 Clock::time_point deadline,
+                                 ostream* convergenceLog = nullptr) {
     Solution best = initial;
     Solution current = initial;
 
@@ -1114,7 +1197,7 @@ Solution largeNeighborhoodSearch(const Solution& initial, const vector<Request>&
             int worstRoute = -1;
             for (size_t i = 0; i < candidate.routes.size(); ++i) {
                 if (candidate.routes[i].stops.empty()) continue;
-                double score = candidate.routes[i].penaltyCost + candidate.routes[i].totalDist * 0.5;
+                double score = candidate.routes[i].totalRouteCost;
                 if (score > worstScore) { worstScore = score; worstRoute = static_cast<int>(i); }
             }
             if (worstRoute >= 0) {
@@ -1217,6 +1300,12 @@ Solution largeNeighborhoodSearch(const Solution& initial, const vector<Request>&
 
         opScore[strategy] = lambda * opScore[strategy] + (1.0 - lambda) * reward;
         T_alns = max(T_alns_min, T_alns * alpha_alns);
+
+        if (convergenceLog) {
+            (*convergenceLog) << "3," << iteration << ','
+                             << best.globalCost << ',' << candidate.globalCost
+                             << ',' << T_alns << '\n';
+        }
     }
 
     cout << "Phase 3 ALNS: " << iteration << " iterations, "
@@ -1296,6 +1385,12 @@ int main(int argc, char** argv) {
             gCtx.wTime = cfg["weights"].value("time", 0.3);
         }
 
+        gCtx.serviceTimePerStop = max(
+            0.0,
+            min(60.0, cfg.value("serviceTimePerStop",
+                                cfg.value("service_time_per_stop_min", gCtx.serviceTimePerStop)))
+        );
+
         if (cfg.contains("tolerances")) {
             for (auto& [key, val] : cfg["tolerances"].items()) {
                 try {
@@ -1323,6 +1418,12 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (shouldTreatSharingAsHardConstraint()) {
+        cout << "Sharing limits promoted to a hard constraint because sharing penalty ("
+             << gCtx.sharingViolationPenalty << ") >= unassigned penalty ("
+             << gCtx.unassignedPenalty << ")" << endl;
+    }
+
     // Initialize MapDistance with provider configuration
     MapDistance mapDist(allowExternal, mapsKey, mapProvider);
     mapDist.setTimeout(mapTimeoutMs);
@@ -1332,7 +1433,8 @@ int main(int argc, char** argv) {
     const char* providerNames[] = {"Haversine", "Google Maps", "OpenRouteService", "OSRM"};
     cout << "Map distance: provider=" << providerNames[static_cast<int>(mapProvider)]
          << ", external=" << (allowExternal ? "enabled" : "disabled")
-         << ", timeout=" << mapTimeoutMs << "ms" << endl;
+         << ", timeout=" << mapTimeoutMs << "ms"
+         << ", serviceTimePerStop=" << gCtx.serviceTimePerStop << "min" << endl;
     gMapDist = &mapDist;
     
     // Parse requests
@@ -1411,14 +1513,20 @@ int main(int argc, char** argv) {
     }
     
     // ── INPUT VALIDATION / HACK-PROOFING ────────────────────────────────────
-    // Cap sizes to prevent memory explosion on adversarial inputs
-    if (requests.size() > 200) {
-        cerr << "Warning: capping requests from " << requests.size() << " to 200" << endl;
-        requests.resize(200);
+    // Reject oversized instances explicitly rather than silently truncating them.
+    if (requests.size() > MAX_REQUESTS_SUPPORTED) {
+        cerr << "Error: request count " << requests.size()
+             << " exceeds supported maximum of " << MAX_REQUESTS_SUPPORTED << endl;
+        return 1;
     }
-    if (vehicles.size() > 50) {
-        cerr << "Warning: capping vehicles from " << vehicles.size() << " to 50" << endl;
-        vehicles.resize(50);
+    if (vehicles.size() > MAX_VEHICLES_SUPPORTED) {
+        cerr << "Error: vehicle count " << vehicles.size()
+             << " exceeds supported maximum of " << MAX_VEHICLES_SUPPORTED << endl;
+        return 1;
+    }
+    if (requests.empty()) {
+        cerr << "Error: no requests provided — nothing to optimize" << endl;
+        return 1;
     }
     // Require at least 1 vehicle
     if (vehicles.empty()) {
@@ -1474,7 +1582,7 @@ int main(int argc, char** argv) {
 
     auto solverStart = Clock::now();
     // Time budget: Construction/force-assign check deadline, SA terminates by maxNoImprove
-    // (deterministic with seed=42), ALNS gets all remaining time, Phase 4 polish uses remainder.
+    // (deterministic with seed=SEED), ALNS gets all remaining time, Phase 4 polish uses remainder.
     auto deadline  = solverStart + chrono::milliseconds(solverTimeSeconds * 1000LL);
 
     // Always pre-compute NxN distance matrix.
@@ -1495,60 +1603,77 @@ int main(int argc, char** argv) {
     }
 
     // ── Scale construction restarts based on problem complexity ─────────────
-    // More restarts = better initial solution. For n≤100 each restart is fast.
-    //   avgStopsPerVeh=4  → 20 restarts   avgStopsPerVeh=20 → 5 restarts   50+ → 2 restarts
+    // More restarts = better initial solution, but large instances must leave
+    // wall-clock budget for SA/ALNS. Scale by both route density and request count.
     int avgStopsPerVeh = (vehicles.empty()) ? 1
         : max(1, static_cast<int>(requests.size()) * 2 / static_cast<int>(vehicles.size()));
     int numRestarts = max(1, min(20, 100 / avgStopsPerVeh));
+    int requestScale = max(1, static_cast<int>(requests.size()) / 25);
+    numRestarts = max(1, numRestarts / requestScale);
+
+    auto constructionDeadline = min(
+        deadline - chrono::milliseconds(5000LL),
+        solverStart + chrono::milliseconds(min(6000LL, solverTimeSeconds * 1000LL / 3))
+    );
 
     cout << "\nPhase 1: Constructive Heuristic (" << numRestarts << " restarts, "
-         << "avgStopsPerVeh=" << avgStopsPerVeh << ")..." << endl;
+         << "avgStopsPerVeh=" << avgStopsPerVeh
+         << ", budget=" << chrono::duration_cast<chrono::milliseconds>(constructionDeadline - solverStart).count()
+         << "ms)..." << endl;
 
-    mt19937 gen(42);
+    // ── Open convergence CSV early so Phase 1 data is captured ───────────────
+    ofstream convergenceOut(convergenceCsvPath);
+    if (!convergenceOut.is_open()) {
+        cerr << "Warning: could not open convergence CSV: " << convergenceCsvPath << endl;
+    } else {
+        convergenceOut << "phase,iteration,best_cost,current_cost,temperature\n";
+    }
+    ostream* csvLog = convergenceOut.is_open() ? &convergenceOut : nullptr; 
+
+    mt19937 gen(SEED);
     Solution bestInit;
     bestInit.globalCost = numeric_limits<double>::max();
 
     for (int restart = 0; restart < numRestarts; ++restart) {
-        if (Clock::now() >= deadline) {
+        if (Clock::now() >= constructionDeadline) {
             cout << "Construction time limit at restart " << restart << "/" << numRestarts << endl;
             break;
         }
         Solution init = constructInitialSolution(requests, vehicles, gen);
+        double thisCost = init.globalCost;
         if (init.globalCost < bestInit.globalCost) {
             bestInit = std::move(init);
+        }
+        if (csvLog) {
+            (*csvLog) << "1," << (restart + 1) << ','
+                      << bestInit.globalCost << ',' << thisCost << ",0\n";
         }
     }
 
     // Safety: if all restarts were skipped (extremely unlikely), build one solution
     if (bestInit.globalCost >= numeric_limits<double>::max()) {
         bestInit = constructInitialSolution(requests, vehicles, gen);
+        if (csvLog) {
+            (*csvLog) << "1,1," << bestInit.globalCost << ',' << bestInit.globalCost << ",0\n";
+        }
     }
 
     cout << "Initial solution: cost=" << fixed << setprecision(2) << bestInit.totalMoneyCost
          << ", penalty=" << bestInit.totalPenaltyCost
          << ", unassigned=" << bestInit.unassignedReqs.size() << endl;
 
-    // SA is deterministic (seed=42 + terminates by maxNoImprove, not wall-clock).
-    // The phase2End is a generous safety cap: SA should NEVER reach it in practice.
-    // ALNS automatically gets all remaining time after SA's natural noImprove termination.
-    auto phase2End = deadline - chrono::milliseconds(2000LL);
+    // Reserve explicit budget slices for ALNS and the final polish pass so the
+    // later phases still execute on 10s hack-case runs at the supported max size.
+    long long totalBudgetMs = solverTimeSeconds * 1000LL;
+    auto phase4Reserve = chrono::milliseconds(max(1000LL, totalBudgetMs / 8));
+    auto alnsReserve = chrono::milliseconds(max(2500LL, totalBudgetMs / 4));
+    auto phase2End = deadline - alnsReserve;
 
     // Improve with SA
     cout << "\nPhase 2: Simulated Annealing optimization..." << endl;
-    ofstream convergenceOut(convergenceCsvPath);
-    if (!convergenceOut.is_open()) {
-        cerr << "Warning: could not open convergence CSV for writing: " << convergenceCsvPath << endl;
-    } else {
-        convergenceOut << "iteration,current_cost,best_cost,temperature\n";
-    }
 
     Solution saSol = simulatedAnnealing(bestInit, requests, vehicles, gen, phase2End,
-                                           convergenceOut.is_open() ? &convergenceOut : nullptr);
-
-    if (convergenceOut.is_open()) {
-        convergenceOut.close();
-        cout << "Convergence CSV written to: " << convergenceCsvPath << endl;
-    }
+                                           csvLog, -1, 2);
 
     cout << "\nSA solution: cost=" << fixed << setprecision(2) << saSol.totalMoneyCost 
          << ", penalty=" << saSol.totalPenaltyCost 
@@ -1557,9 +1682,9 @@ int main(int argc, char** argv) {
 
     // ── Phase 3: Large Neighborhood Search ──────────────────────────────────
     cout << "\nPhase 3: Large Neighborhood Search (destroy-repair)..." << endl;
-    // ALNS deadline: leave at least 3s for Phase 4 polish + I/O
-    auto alnsDeadline = deadline - chrono::milliseconds(3000LL);
-    Solution alnsSol = largeNeighborhoodSearch(saSol, requests, vehicles, gen, alnsDeadline);
+    // ALNS deadline: preserve a final window for SA polish + I/O.
+    auto alnsDeadline = deadline - phase4Reserve;
+    Solution alnsSol = largeNeighborhoodSearch(saSol, requests, vehicles, gen, alnsDeadline, csvLog);
 
     cout << "\nALNS solution: cost=" << fixed << setprecision(2) << alnsSol.totalMoneyCost
          << ", penalty=" << alnsSol.totalPenaltyCost
@@ -1573,9 +1698,15 @@ int main(int argc, char** argv) {
     int polishMaxNoImprove = max(50, 800 / max(1, avgStopsPerVeh / 4));
     Solution finalSol = simulatedAnnealing(alnsSol, requests, vehicles, gen,
                                            deadline - chrono::milliseconds(500LL),
-                                           nullptr, polishMaxNoImprove);
+                                           csvLog, polishMaxNoImprove, 4);
     // Keep whichever is better
     if (alnsSol.globalCost < finalSol.globalCost) finalSol = alnsSol;
+
+    // Close convergence CSV — all 4 phases now logged
+    if (convergenceOut.is_open()) {
+        convergenceOut.close();
+        cout << "Convergence CSV written to: " << convergenceCsvPath << endl;
+    }
 
     cout << "\nFinal solution: cost=" << fixed << setprecision(2) << finalSol.totalMoneyCost
          << ", penalty=" << finalSol.totalPenaltyCost
@@ -1616,31 +1747,42 @@ int main(int argc, char** argv) {
                 cout << "  Force-assigned req " << reqId << " (emp " << requests[reqId].employeeId
                      << ") to vehicle " << vehicles[bestVehicle].vehicleId << endl;
             } else {
-                // Last resort: find vehicle with enough remaining capacity and append stops
-                int bestCap = -1;
+                // Last resort: append pickup+dropoff at route end and choose the
+                // cheapest feasible append, not just the largest nominal capacity.
                 for (size_t v = 0; v < vehicles.size(); ++v) {
-                    int load = 0;
-                    for (const auto& s : finalSol.routes[v].stops) {
-                        if (s.type == PICKUP)  load += requests[s.reqId].load;
-                        else                    load -= requests[s.reqId].load;
-                    }
-                    int remaining = vehicles[v].capacity - load;
-                    if (remaining >= requests[reqId].load && remaining > bestCap) {
-                        bestCap = remaining;
+                    Stop pu{reqId, PICKUP,  requests[reqId].pickup,  0, 0, 0};
+                    Stop dr{reqId, DROPOFF, requests[reqId].dropoff, 0, 0, 0};
+                    Route trial = finalSol.routes[v];
+                    trial.stops.push_back(pu);
+                    trial.stops.push_back(dr);
+
+                    if (!isRouteFeasible(trial, vehicles[v], requests, false)) continue;
+
+                    double oldCost = finalSol.routes[v].stops.empty()
+                        ? 0.0
+                        : evaluateRoute(finalSol.routes[v], vehicles[v], requests).totalCost;
+                    auto trialEval = evaluateRoute(trial, vehicles[v], requests);
+                    if (!trialEval.feasible) continue;
+
+                    double costInc = trialEval.totalCost - oldCost;
+                    if (costInc < bestCostInc) {
+                        bestCostInc = costInc;
                         bestVehicle = static_cast<int>(v);
+                        bestRoute = std::move(trial);
                     }
                 }
                 if (bestVehicle >= 0) {
-                    Stop pu{reqId, PICKUP,  requests[reqId].pickup,  0, 0, 0};
-                    Stop dr{reqId, DROPOFF, requests[reqId].dropoff, 0, 0, 0};
-                    finalSol.routes[bestVehicle].stops.push_back(pu);
-                    finalSol.routes[bestVehicle].stops.push_back(dr);
+                    finalSol.routes[bestVehicle] = std::move(bestRoute);
                     forceAssignedSet.insert(reqId);
                     cout << "  Last-resort assigned req " << reqId << " to vehicle "
                          << vehicles[bestVehicle].vehicleId << endl;
-                } else {
+                }
+                if (bestVehicle < 0) {
                     stillUnassigned.push_back(reqId);
-                    cerr << "  Could NOT assign req " << reqId << " (all vehicles at capacity)" << endl;
+                    cerr << "  Could NOT assign req " << reqId
+                         << " without breaking hard constraints" << endl;
+                } else {
+                    continue;
                 }
             }
         }
@@ -1695,6 +1837,7 @@ int main(int argc, char** argv) {
     out["summary"] = {
         {"totalMoneyCost", finalSol.totalMoneyCost},
         {"totalPenaltyCost", finalSol.totalPenaltyCost},
+        {"objectiveCost", finalSol.globalCost},
         {"globalCost", finalSol.globalCost},
         {"unassignedCount", finalSol.unassignedReqs.size()},
         {"vehiclesUsed", 0},
@@ -1707,6 +1850,14 @@ int main(int argc, char** argv) {
             {"vehiclePrefViolationPenalty", gCtx.vehiclePrefViolationPenalty},
             {"unassignedPenalty", gCtx.unassignedPenalty},
             {"maxDelayViolationPenalty", gCtx.maxDelayViolationPenalty}
+        }},
+        {"penaltyBreakdown", {
+            {"earlyArrival", finalSol.penaltyBreakdown.earlyArrival},
+            {"lateArrival", finalSol.penaltyBreakdown.lateArrival},
+            {"sharing", finalSol.penaltyBreakdown.sharing},
+            {"vehiclePreference", finalSol.penaltyBreakdown.vehiclePreference},
+            {"maxDelay", finalSol.penaltyBreakdown.maxDelay},
+            {"unassigned", finalSol.penaltyBreakdown.unassigned}
         }},
         {"objectiveWeightsUsed", {
             {"wCost", gCtx.wCost},
@@ -1732,7 +1883,15 @@ int main(int argc, char** argv) {
         jr["totalDist"] = rt.totalDist;
         jr["totalTime"] = rt.totalTime;
         jr["totalCost"] = rt.totalCost;
+        jr["objectiveCost"] = rt.totalRouteCost;
         jr["penaltyCost"] = rt.penaltyCost;
+        jr["penaltyBreakdown"] = {
+            {"earlyArrival", rt.penaltyBreakdown.earlyArrival},
+            {"lateArrival", rt.penaltyBreakdown.lateArrival},
+            {"sharing", rt.penaltyBreakdown.sharing},
+            {"vehiclePreference", rt.penaltyBreakdown.vehiclePreference},
+            {"maxDelay", rt.penaltyBreakdown.maxDelay}
+        };
 
         // Vehicle biodata
         jr["vehicleType"] = veh.type;

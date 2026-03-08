@@ -321,7 +321,8 @@ async function transformResults(inputPath, outputPath) {
   };
 
   // Calculate savings
-  const optimizedCost = output.summary.totalMoneyCost || output.summary.globalCost;
+  const optimizedCost =
+    output.summary.objectiveCost || output.summary.globalCost || output.summary.totalMoneyCost;
   const savings = baselineTotal > 0 ? ((baselineTotal - optimizedCost) / baselineTotal) * 100 : 0;
 
   return {

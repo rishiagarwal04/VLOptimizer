@@ -1,111 +1,98 @@
 ================================================================================
               VELORA MOBILITY OPTIMIZER - SOLUTION REPORT
 ================================================================================
-Generated: 2026-02-26 17:58:40
+Generated: 2026-03-02 00:13:22
 Output file: /Users/mac/Coding/Projects/Kriti/VeloraMobilityOptimizer/data/json/tc03_output.json
 Input file: auto-detected
 
 --------------------------------------------------------------------------------
 SUMMARY
 --------------------------------------------------------------------------------
-  CTC (Cost to Company):     1,339.72
+  CTC (Cost to Company):     926.39
   Total Penalty Cost:        0.00
-  Global Objective:          941.52
-  Total Distance:            114.89 km
-  Total Time:                344.2 minutes
-  Vehicles Used:             4
+  Global Objective:          665.22
+  Total Distance:            83.29 km
+  Total Time:                273.5 minutes
+  Vehicles Used:             3
   Unassigned Requests:       0
 
   === COST COMPARISON (vs Individual Cabs) ===
   Total Baseline Cost:       6,450.00 (Ola/Uber/Rapido prices)
   Total Baseline Time:       775 min (sum of individual trips)
-  Optimized CTC:             1,339.72
-  Net Savings:               5,110.28 (79.2%)
+  Optimized CTC:             926.39
+  Net Savings:               5,523.61 (85.6%)
 
 --------------------------------------------------------------------------------
-VEHICLE ROUTES (4 active vehicles)
+VEHICLE ROUTES (3 active vehicles)
 --------------------------------------------------------------------------------
 
 ┌─ Vehicle: V01
 │  Type: 4w | Fuel: electric | Category: premium
 │  Capacity: 3 | Speed: 28.0 km/h | Cost: 10.0/km
 │  Start Location: (12.9350, 77.6200)
-│  Route Distance: 68.35 km | Route Time: 154.4 min
-│  Route Cost (CTC contribution): 683.47
+│  Route Distance: 55.82 km | Route Time: 134.1 min
+│  Route Cost (CTC contribution): 558.16
 │
 │  Stops:
 │  --------------------------------------------------------------------------
 │  #   Type     Employee   Time    Wait   Location                 
 │  --------------------------------------------------------------------------
-│  1   Pickup   E01        08:10   8m     (12.9365, 77.6248)       
-│  2   Dropoff  E01        08:25   -      (12.9716, 77.5946)       
-│  3   Pickup   E13        08:37   -      (12.9550, 77.6200)       
-│  4   Dropoff  E13        08:46   -      (12.9716, 77.5946)       
-│  5   Pickup   E06        09:01   -      (12.9500, 77.6350)       
-│  6   Pickup   E11        09:05   -      (12.9600, 77.6400)       
-│  7   Dropoff  E11        09:18   -      (12.9716, 77.5946)       
-│  8   Dropoff  E06        09:18   -      (12.9716, 77.5946)       
-│  9   Pickup   E12        09:29   -      (12.9330, 77.6050)       
-│  10  Pickup   E10        09:35   -      (12.9250, 77.6000)       
-│  11  Dropoff  E10        09:51   -      (12.9716, 77.5946)       
-│  12  Dropoff  E12        09:51   -      (12.9716, 77.5946)       
-│  13  Pickup   E14        10:08   -      (12.9190, 77.6080)       
-│  14  Pickup   E05        10:10   -      (12.9180, 77.6100)       
-│  15  Pickup   E09        10:20   -      (12.9410, 77.6310)       
-│  16  Dropoff  E05        10:34   -      (12.9716, 77.5946)       
-│  17  Dropoff  E09        10:34   -      (12.9716, 77.5946)       
-│  18  Dropoff  E14        10:34   -      (12.9716, 77.5946)       
+│  1   Pickup   E02        08:15   14m    (12.9340, 77.6220)       
+│  2   Dropoff  E02        08:25   -      (12.9716, 77.5946)       
+│  3   Pickup   E13        08:33   -      (12.9550, 77.6200)       
+│  4   Dropoff  E13        08:40   -      (12.9716, 77.5946)       
+│  5   Pickup   E07        08:49   -      (12.9525, 77.6280)       
+│  6   Dropoff  E07        08:58   -      (12.9716, 77.5946)       
+│  7   Pickup   E12        09:07   -      (12.9330, 77.6050)       
+│  8   Pickup   E03        09:11   -      (12.9310, 77.6200)       
+│  9   Dropoff  E12        09:22   -      (12.9716, 77.5946)       
+│  10  Dropoff  E03        09:22   -      (12.9716, 77.5946)       
+│  11  Pickup   E11        09:33   -      (12.9600, 77.6400)       
+│  12  Pickup   E06        09:36   -      (12.9500, 77.6350)       
+│  13  Dropoff  E11        09:46   -      (12.9716, 77.5946)       
+│  14  Dropoff  E06        09:46   -      (12.9716, 77.5946)       
+│  15  Pickup   E10        09:57   -      (12.9250, 77.6000)       
+│  16  Pickup   E14        10:00   -      (12.9190, 77.6080)       
+│  17  Pickup   E05        10:00   -      (12.9180, 77.6100)       
+│  18  Dropoff  E14        10:14   -      (12.9716, 77.5946)       
+│  19  Dropoff  E05        10:14   -      (12.9716, 77.5946)       
+│  20  Dropoff  E10        10:14   -      (12.9716, 77.5946)       
 └───────────────────────────────────────────────────────────────────────────────
 
 ┌─ Vehicle: V02
 │  Type: 4w | Fuel: electric | Category: premium
 │  Capacity: 3 | Speed: 30.0 km/h | Cost: 11.0/km
 │  Start Location: (12.9400, 77.6250)
-│  Route Distance: 19.99 km | Route Time: 52.0 min
-│  Route Cost (CTC contribution): 219.86
+│  Route Distance: 5.48 km | Route Time: 20.2 min
+│  Route Cost (CTC contribution): 60.32
 │
 │  Stops:
 │  --------------------------------------------------------------------------
 │  #   Type     Employee   Time    Wait   Location                 
 │  --------------------------------------------------------------------------
-│  1   Pickup   E02        08:15   12m    (12.9340, 77.6220)       
-│  2   Dropoff  E02        08:28   -      (12.9716, 77.5946)       
-│  3   Pickup   E07        08:41   -      (12.9525, 77.6280)       
-│  4   Dropoff  E07        08:52   -      (12.9716, 77.5946)       
+│  1   Pickup   E01        08:10   9m     (12.9365, 77.6248)       
+│  2   Dropoff  E01        08:20   -      (12.9716, 77.5946)       
 └───────────────────────────────────────────────────────────────────────────────
 
-┌─ Vehicle: V03
+┌─ Vehicle: V06
 │  Type: 4w | Fuel: petrol | Category: normal
-│  Capacity: 4 | Speed: 35.0 km/h | Cost: 15.0/km
-│  Start Location: (12.9200, 77.6100)
-│  Route Distance: 17.06 km | Route Time: 79.9 min
-│  Route Cost (CTC contribution): 255.83
+│  Capacity: 4 | Speed: 34.0 km/h | Cost: 14.0/km
+│  Start Location: (12.9600, 77.6400)
+│  Route Distance: 21.99 km | Route Time: 119.2 min
+│  Route Cost (CTC contribution): 307.91
 │
 │  Stops:
 │  --------------------------------------------------------------------------
 │  #   Type     Employee   Time    Wait   Location                 
 │  --------------------------------------------------------------------------
-│  1   Pickup   E03        08:20   16m    (12.9310, 77.6200)       
-│  2   Pickup   E08        09:00   34m    (12.9270, 77.6420)       
-│  3   Dropoff  E03        09:19   -      (12.9716, 77.5946)       
-│  4   Dropoff  E08        09:19   -      (12.9716, 77.5946)       
-└───────────────────────────────────────────────────────────────────────────────
-
-┌─ Vehicle: V04
-│  Type: van | Fuel: diesel | Category: normal
-│  Capacity: 6 | Speed: 32.0 km/h | Cost: 19.0/km
-│  Start Location: (12.9500, 77.6300)
-│  Route Distance: 9.50 km | Route Time: 57.9 min
-│  Route Cost (CTC contribution): 180.56
-│
-│  Stops:
-│  --------------------------------------------------------------------------
-│  #   Type     Employee   Time    Wait   Location                 
-│  --------------------------------------------------------------------------
-│  1   Pickup   E15        08:35   33m    (12.9480, 77.6350)       
-│  2   Pickup   E04        08:45   7m     (12.9400, 77.6300)       
-│  3   Dropoff  E15        08:57   -      (12.9716, 77.5946)       
-│  4   Dropoff  E04        08:57   -      (12.9716, 77.5946)       
+│  1   Pickup   E15        08:35   22m    (12.9480, 77.6350)       
+│  2   Pickup   E04        08:45   8m     (12.9400, 77.6300)       
+│  3   Dropoff  E04        08:54   -      (12.9716, 77.5946)       
+│  4   Dropoff  E15        08:54   -      (12.9716, 77.5946)       
+│  5   Pickup   E08        09:06   -      (12.9270, 77.6420)       
+│  6   Pickup   E09        10:00   50m    (12.9410, 77.6310)       
+│  7   Dropoff  E09        10:09   -      (12.9716, 77.5946)       
+│  8   Dropoff  E08        10:09   -      (12.9716, 77.5946)       
 └───────────────────────────────────────────────────────────────────────────────
 
 --------------------------------------------------------------------------------
@@ -118,11 +105,11 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Vehicle Preference: premium
   ├─ Sharing Preference: Max 1 passengers
   │
-  ├─ Assigned Vehicle: V01
+  ├─ Assigned Vehicle: V02
   │  └─ 4w | electric | premium
   │
   ├─ Pickup Time: 08:10
-  ├─ Dropoff Time: 08:25
+  ├─ Dropoff Time: 08:20
   ├─ Road Distance: 7.13 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -132,9 +119,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 42 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 71.31 (shared)
-     ├─ Time: 15 min (includes shared ride detours)
-     └─ Savings: 378.69 (84.2%)
+     ├─ Cost: 78.44 (shared)
+     ├─ Time: 10 min (includes shared ride detours)
+     └─ Savings: 371.56 (82.6%)
 
   Employee: E02
   ├─ Priority: P1
@@ -142,11 +129,11 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Vehicle Preference: premium
   ├─ Sharing Preference: Max 1 passengers
   │
-  ├─ Assigned Vehicle: V02
+  ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
   ├─ Pickup Time: 08:15
-  ├─ Dropoff Time: 08:28
+  ├─ Dropoff Time: 08:25
   ├─ Road Distance: 7.18 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -156,9 +143,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 43 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 78.97 (shared)
-     ├─ Time: 14 min (includes shared ride detours)
-     └─ Savings: 361.03 (82.1%)
+     ├─ Cost: 71.79 (shared)
+     ├─ Time: 11 min (includes shared ride detours)
+     └─ Savings: 368.21 (83.7%)
 
   Employee: E03
   ├─ Priority: P2
@@ -166,11 +153,11 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Vehicle Preference: any
   ├─ Sharing Preference: Max 2 passengers
   │
-  ├─ Assigned Vehicle: V03
-  │  └─ 4w | petrol | normal
+  ├─ Assigned Vehicle: V01
+  │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 08:20
-  ├─ Dropoff Time: 09:19
+  ├─ Pickup Time: 09:11
+  ├─ Dropoff Time: 09:22
   ├─ Road Distance: 7.40 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -180,9 +167,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 50 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 125.90 (shared)
-     ├─ Time: 60 min (includes shared ride detours)
-     └─ Savings: 284.10 (69.3%)
+     ├─ Cost: 37.01 (shared)
+     ├─ Time: 11 min (includes shared ride detours)
+     └─ Savings: 372.99 (91.0%)
 
   Employee: E04
   ├─ Priority: P3
@@ -190,11 +177,11 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Vehicle Preference: normal
   ├─ Sharing Preference: Max 3 passengers
   │
-  ├─ Assigned Vehicle: V04
-  │  └─ van | diesel | normal
+  ├─ Assigned Vehicle: V06
+  │  └─ 4w | petrol | normal
   │
   ├─ Pickup Time: 08:45
-  ├─ Dropoff Time: 08:57
+  ├─ Dropoff Time: 08:54
   ├─ Road Distance: 7.28 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -204,9 +191,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 55 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 69.19 (shared)
-     ├─ Time: 13 min (includes shared ride detours)
-     └─ Savings: 320.81 (82.3%)
+     ├─ Cost: 50.98 (shared)
+     ├─ Time: 9 min (includes shared ride detours)
+     └─ Savings: 339.02 (86.9%)
 
   Employee: E05
   ├─ Priority: P4
@@ -217,8 +204,8 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 10:10
-  ├─ Dropoff Time: 10:34
+  ├─ Pickup Time: 10:00
+  ├─ Dropoff Time: 10:14
   ├─ Road Distance: 8.67 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -228,9 +215,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 62 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 48.27 (shared)
-     ├─ Time: 24 min (includes shared ride detours)
-     └─ Savings: 421.73 (89.7%)
+     ├─ Cost: 28.88 (shared)
+     ├─ Time: 13 min (includes shared ride detours)
+     └─ Savings: 441.12 (93.9%)
 
   Employee: E06
   ├─ Priority: P2
@@ -241,20 +228,20 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 09:01
-  ├─ Dropoff Time: 09:18
+  ├─ Pickup Time: 09:36
+  ├─ Dropoff Time: 09:46
   ├─ Road Distance: 6.99 km (pickup → dropoff)
   │
-  ├─ Status: ✓ ON-TIME
+  ├─ Status: ⚠ MINOR DELAY
   │
   ├─ BASELINE (Individual Cab - Ola/Uber/Rapido):
   │  ├─ Cost: 420.00
   │  └─ Time: 48 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 52.92 (shared)
-     ├─ Time: 17 min (includes shared ride detours)
-     └─ Savings: 367.08 (87.4%)
+     ├─ Cost: 34.95 (shared)
+     ├─ Time: 11 min (includes shared ride detours)
+     └─ Savings: 385.05 (91.7%)
 
   Employee: E07
   ├─ Priority: P1
@@ -262,11 +249,11 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Vehicle Preference: premium
   ├─ Sharing Preference: Max 1 passengers
   │
-  ├─ Assigned Vehicle: V02
+  ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 08:41
-  ├─ Dropoff Time: 08:52
+  ├─ Pickup Time: 08:49
+  ├─ Dropoff Time: 08:58
   ├─ Road Distance: 5.87 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -276,9 +263,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 41 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 64.62 (shared)
-     ├─ Time: 10 min (includes shared ride detours)
-     └─ Savings: 395.38 (86.0%)
+     ├─ Cost: 58.75 (shared)
+     ├─ Time: 9 min (includes shared ride detours)
+     └─ Savings: 401.25 (87.2%)
 
   Employee: E08
   ├─ Priority: P3
@@ -286,11 +273,11 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Vehicle Preference: normal
   ├─ Sharing Preference: Max 2 passengers
   │
-  ├─ Assigned Vehicle: V03
+  ├─ Assigned Vehicle: V06
   │  └─ 4w | petrol | normal
   │
-  ├─ Pickup Time: 09:00
-  ├─ Dropoff Time: 09:19
+  ├─ Pickup Time: 09:06
+  ├─ Dropoff Time: 10:09
   ├─ Road Distance: 10.00 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -300,9 +287,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 57 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 74.97 (shared)
-     ├─ Time: 20 min (includes shared ride detours)
-     └─ Savings: 325.03 (81.3%)
+     ├─ Cost: 89.48 (shared)
+     ├─ Time: 62 min (includes shared ride detours)
+     └─ Savings: 310.52 (77.6%)
 
   Employee: E09
   ├─ Priority: P5
@@ -310,11 +297,11 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Vehicle Preference: any
   ├─ Sharing Preference: Max 3 passengers
   │
-  ├─ Assigned Vehicle: V01
-  │  └─ 4w | electric | premium
+  ├─ Assigned Vehicle: V06
+  │  └─ 4w | petrol | normal
   │
-  ├─ Pickup Time: 10:20
-  ├─ Dropoff Time: 10:34
+  ├─ Pickup Time: 10:00
+  ├─ Dropoff Time: 10:09
   ├─ Road Distance: 7.29 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -324,9 +311,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 65 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 24.31 (shared)
-     ├─ Time: 14 min (includes shared ride detours)
-     └─ Savings: 355.69 (93.6%)
+     ├─ Cost: 51.05 (shared)
+     ├─ Time: 9 min (includes shared ride detours)
+     └─ Savings: 328.95 (86.6%)
 
   Employee: E10
   ├─ Priority: P4
@@ -337,8 +324,8 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 09:35
-  ├─ Dropoff Time: 09:51
+  ├─ Pickup Time: 09:57
+  ├─ Dropoff Time: 10:14
   ├─ Road Distance: 7.30 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -348,9 +335,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 60 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 36.50 (shared)
+     ├─ Cost: 45.90 (shared)
      ├─ Time: 16 min (includes shared ride detours)
-     └─ Savings: 418.50 (92.0%)
+     └─ Savings: 409.10 (89.9%)
 
   Employee: E11
   ├─ Priority: P2
@@ -361,8 +348,8 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 09:05
-  ├─ Dropoff Time: 09:18
+  ├─ Pickup Time: 09:33
+  ├─ Dropoff Time: 09:46
   ├─ Road Distance: 7.12 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -372,9 +359,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 49 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 35.60 (shared)
+     ├─ Cost: 52.27 (shared)
      ├─ Time: 13 min (includes shared ride detours)
-     └─ Savings: 394.40 (91.7%)
+     └─ Savings: 377.73 (87.8%)
 
   Employee: E12
   ├─ Priority: P3
@@ -385,8 +372,8 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 09:29
-  ├─ Dropoff Time: 09:51
+  ├─ Pickup Time: 09:07
+  ├─ Dropoff Time: 09:22
   ├─ Road Distance: 6.21 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -396,9 +383,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 53 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 51.08 (shared)
-     ├─ Time: 22 min (includes shared ride detours)
-     └─ Savings: 343.92 (87.1%)
+     ├─ Cost: 59.98 (shared)
+     ├─ Time: 15 min (includes shared ride detours)
+     └─ Savings: 335.02 (84.8%)
 
   Employee: E13
   ├─ Priority: P1
@@ -409,8 +396,8 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 08:37
-  ├─ Dropoff Time: 08:46
+  ├─ Pickup Time: 08:33
+  ├─ Dropoff Time: 08:40
   ├─ Road Distance: 4.64 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -421,7 +408,7 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │
   └─ OPTIMIZED (Shared Ride):
      ├─ Cost: 46.40 (shared)
-     ├─ Time: 10 min (includes shared ride detours)
+     ├─ Time: 7 min (includes shared ride detours)
      └─ Savings: 418.60 (90.0%)
 
   Employee: E14
@@ -433,8 +420,8 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Assigned Vehicle: V01
   │  └─ 4w | electric | premium
   │
-  ├─ Pickup Time: 10:08
-  ├─ Dropoff Time: 10:34
+  ├─ Pickup Time: 10:00
+  ├─ Dropoff Time: 10:14
   ├─ Road Distance: 8.44 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -444,9 +431,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 63 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 51.68 (shared)
-     ├─ Time: 26 min (includes shared ride detours)
-     └─ Savings: 408.32 (88.8%)
+     ├─ Cost: 30.59 (shared)
+     ├─ Time: 14 min (includes shared ride detours)
+     └─ Savings: 429.41 (93.4%)
 
   Employee: E15
   ├─ Priority: P2
@@ -454,11 +441,11 @@ DETAILED EMPLOYEE ASSIGNMENTS
   ├─ Vehicle Preference: normal
   ├─ Sharing Preference: Max 2 passengers
   │
-  ├─ Assigned Vehicle: V04
-  │  └─ van | diesel | normal
+  ├─ Assigned Vehicle: V06
+  │  └─ 4w | petrol | normal
   │
   ├─ Pickup Time: 08:35
-  ├─ Dropoff Time: 08:57
+  ├─ Dropoff Time: 08:54
   ├─ Road Distance: 7.15 km (pickup → dropoff)
   │
   ├─ Status: ✓ ON-TIME
@@ -468,9 +455,9 @@ DETAILED EMPLOYEE ASSIGNMENTS
   │  └─ Time: 47 min
   │
   └─ OPTIMIZED (Shared Ride):
-     ├─ Cost: 96.89 (shared)
-     ├─ Time: 23 min (includes shared ride detours)
-     └─ Savings: 328.11 (77.2%)
+     ├─ Cost: 71.40 (shared)
+     ├─ Time: 19 min (includes shared ride detours)
+     └─ Savings: 353.60 (83.2%)
 
 --------------------------------------------------------------------------------
 QUICK REFERENCE TABLE
@@ -478,23 +465,23 @@ QUICK REFERENCE TABLE
 
 Emp    Veh   Type  Fuel    Base$    Opt$     Save$    BaseT  OptT   Status    
 ------------------------------------------------------------------------------
-E01    V01   4w    electr  450      71.3     378.7    42     15     On-time   
-E02    V02   4w    electr  440      79.0     361.0    43     14     On-time   
-E03    V03   4w    petrol  410      125.9    284.1    50     60     On-time   
-E04    V04   van   diesel  390      69.2     320.8    55     13     On-time   
-E05    V01   4w    electr  470      48.3     421.7    62     24     On-time   
-E06    V01   4w    electr  420      52.9     367.1    48     17     On-time   
-E07    V02   4w    electr  460      64.6     395.4    41     10     On-time   
-E08    V03   4w    petrol  400      75.0     325.0    57     20     On-time   
-E09    V01   4w    electr  380      24.3     355.7    65     14     On-time   
-E10    V01   4w    electr  455      36.5     418.5    60     16     On-time   
-E11    V01   4w    electr  430      35.6     394.4    49     13     On-time   
-E12    V01   4w    electr  395      51.1     343.9    53     22     On-time   
-E13    V01   4w    electr  465      46.4     418.6    40     10     On-time   
-E14    V01   4w    electr  460      51.7     408.3    63     26     On-time   
-E15    V04   van   diesel  425      96.9     328.1    47     23     On-time   
+E01    V02   4w    electr  450      78.4     371.6    42     10     On-time   
+E02    V01   4w    electr  440      71.8     368.2    43     11     On-time   
+E03    V01   4w    electr  410      37.0     373.0    50     11     On-time   
+E04    V06   4w    petrol  390      51.0     339.0    55     9      On-time   
+E05    V01   4w    electr  470      28.9     441.1    62     13     On-time   
+E06    V01   4w    electr  420      35.0     385.0    48     11     Delay     
+E07    V01   4w    electr  460      58.7     401.3    41     9      On-time   
+E08    V06   4w    petrol  400      89.5     310.5    57     62     On-time   
+E09    V06   4w    petrol  380      51.1     328.9    65     9      On-time   
+E10    V01   4w    electr  455      45.9     409.1    60     16     On-time   
+E11    V01   4w    electr  430      52.3     377.7    49     13     On-time   
+E12    V01   4w    electr  395      60.0     335.0    53     15     On-time   
+E13    V01   4w    electr  465      46.4     418.6    40     7      On-time   
+E14    V01   4w    electr  460      30.6     429.4    63     14     On-time   
+E15    V06   4w    petrol  425      71.4     353.6    47     19     On-time   
 ------------------------------------------------------------------------------
-TOTAL                      6450     928.6    5521.4  
+TOTAL                      6450     807.9    5642.1  
 
 ================================================================================
 NOTES:

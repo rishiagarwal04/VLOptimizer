@@ -1,7 +1,7 @@
 {
   "config": {
     "allow_external_maps": true,
-    "maps_api_key": "REDACTED_MAPS_API_KEY",
+    "maps_api_key": "",
     "tolerances": {
       "1": 5,
       "2": 8,
@@ -13,7 +13,7 @@
       "cost": 0.6,
       "time": 0.4
     },
-    "map_provider": "openrouteservice",
+    "map_provider": "haversine",
     "map_timeout_ms": 2000,
     "map_max_retries": 2
   },

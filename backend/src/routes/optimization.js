@@ -138,12 +138,12 @@ function getMaxDelay(priority, tolerances) {
   return defaults[p];
 }
 
-function analyzeConstraints(enrichedRoutes, preparedInput, unassignedReqIds) {
-  const tolerances = preparedInput.config?.tolerances || {};
+function analyzeConstraints(enrichedRoutes, analysisInput, unassignedReqIds) {
+  const tolerances = analysisInput.config?.tolerances || {};
   const requestMap = {};
-  preparedInput.requests.forEach((r) => { requestMap[r.id] = r; });
+  analysisInput.requests.forEach((r, idx) => { requestMap[idx] = { ...r, id: idx }; });
   const vehicleMap = {};
-  preparedInput.vehicles.forEach((v) => { vehicleMap[v.id] = v; });
+  analysisInput.vehicles.forEach((v) => { vehicleMap[v.id] = v; });
 
   const analysis = [];
 
@@ -335,10 +335,26 @@ function postProcess(solverOutput, preparedInput) {
   const rawSummary = solverOutput.summary || {};
   const requestDetails = solverOutput.requestDetails || [];
 
+  const normalizedRequests = requestDetails.length > 0
+    ? requestDetails.map((detail, idx) => {
+        const fallback = preparedInput.requests?.[idx] || {};
+        return {
+          id: idx,
+          employee_id: detail.employeeId || fallback.employee_id || fallback.employeeId || `Req-${idx}`,
+          priority: detail.priority ?? fallback.priority ?? 3,
+          earlyTime: detail.earlyTime ?? fallback.earlyTime ?? 0,
+          lateTime: detail.lateTime ?? fallback.lateTime ?? 90,
+          vehiclePreference:
+            detail.vehiclePreference || fallback.vehiclePreference || fallback.vehiclepreference || "any",
+          sharingLimit: detail.sharingLimit ?? fallback.sharingLimit ?? 100,
+        };
+      })
+    : (preparedInput.requests || []).map((req, idx) => ({ ...req, id: idx }));
+
   // Build employee ID lookup from prepared input
   const employeeIdMap = {};
-  preparedInput.requests.forEach((r) => {
-    employeeIdMap[r.id] = r.employee_id;
+  normalizedRequests.forEach((r, idx) => {
+    employeeIdMap[idx] = r.employee_id || r.employeeId;
   });
 
   // Enrich routes: normalize stop types, inject employee IDs
@@ -367,13 +383,16 @@ function postProcess(solverOutput, preparedInput) {
     rawSummary.unassignedCount !== undefined
       ? rawSummary.unassignedCount
       : (solverOutput.unassigned || []).length;
-  const globalCost = rawSummary.globalCost || totalMoneyCost;
+  const objectiveCost = rawSummary.objectiveCost || rawSummary.globalCost || totalMoneyCost;
+  const globalCost = rawSummary.globalCost || objectiveCost;
 
   // Enrich unassigned: solver outputs plain integer IDs [0, 3, 5]
   // Convert to objects with employee details for frontend display
   const rawUnassigned = solverOutput.unassigned || [];
   const requestLookup = {};
-  preparedInput.requests.forEach((r) => { requestLookup[r.id] = r; });
+  normalizedRequests.forEach((r, idx) => {
+    requestLookup[idx] = r;
+  });
 
   const enrichedUnassigned = rawUnassigned.map((item) => {
     // Already an object? pass through
@@ -422,9 +441,13 @@ function postProcess(solverOutput, preparedInput) {
   }
 
   // Stage 9a: Constraint analysis
+  const analysisInput = {
+    ...preparedInput,
+    requests: normalizedRequests,
+  };
   const constraintAnalysis = analyzeConstraints(
     enrichedRoutes,
-    preparedInput,
+    analysisInput,
     rawUnassigned
   );
 
@@ -438,6 +461,7 @@ function postProcess(solverOutput, preparedInput) {
       totalTime,
       vehiclesUsed,
       unassignedCount,
+      objectiveCost,
       globalCost,
       ...rawSummary,
     },
@@ -563,13 +587,44 @@ router.get("/route-geometry", async (req, res) => {
   const timeoutId = setTimeout(() => controller.abort(), 10000);
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=simplified&geometries=geojson`;
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "VeloraMobilityOptimizer/1.0 (route-geometry-proxy)",
+        Accept: "application/json",
+      },
+    });
     clearTimeout(timeoutId);
     const data = await response.json();
+
+    if (!response.ok || data?.code !== "Ok") {
+      const detail = data?.message || data?.code || `HTTP ${response.status}`;
+      console.error("[route-geometry] OSRM error:", {
+        status: response.status,
+        code: data?.code,
+        message: data?.message,
+        coordsCount: String(coords).split(";").length,
+      });
+      return res.status(502).json({
+        code: "Error",
+        message: "OSRM route geometry unavailable",
+        detail,
+      });
+    }
+
     res.json(data);
-  } catch {
+  } catch (error) {
     clearTimeout(timeoutId);
-    res.status(502).json({ code: "Error", message: "OSRM route geometry unavailable" });
+    console.error("[route-geometry] Proxy request failed:", {
+      name: error?.name,
+      message: error?.message,
+      coordsCount: String(coords).split(";").length,
+    });
+    res.status(502).json({
+      code: "Error",
+      message: "OSRM route geometry unavailable",
+      detail: error?.name === "AbortError" ? "Timed out after 10s" : (error?.message || "Unknown proxy error"),
+    });
   }
 });
 
