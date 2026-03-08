@@ -157,7 +157,7 @@ make -j4
 # Binary: solver/build/velora_solver
 ```
 
-Or use the convenience script from the project root:
+Or use the convenience script (For Unix Systems) from the project root:
 
 ```bash
 bash build.sh
