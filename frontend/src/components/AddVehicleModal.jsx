@@ -10,7 +10,7 @@ const timeToMinutes = (hhmm) => {
   return (h || 0) * 60 + (m || 0);
 };
 
-export default function AddVehicleModal({ onSave, onClose }) {
+export default function AddVehicleModal({ onSave, onClose, existingVehicleIds = [] }) {
   const [form, setForm] = useState({
     vehicleId: "",
     capacity: "",
@@ -35,14 +35,45 @@ export default function AddVehicleModal({ onSave, onClose }) {
         return;
       }
     }
+
+    const normalizedId = form.vehicleId.trim().toLowerCase();
+    if (existingVehicleIds.some((id) => String(id || "").trim().toLowerCase() === normalizedId)) {
+      setError("Vehicle ID already exists. Use a unique vehicle ID.");
+      return;
+    }
+
+    const capacity = parseInt(form.capacity);
+    const costPerKm = parseFloat(form.costPerKm);
+    const startLat = parseFloat(form.startLat);
+    const startLon = parseFloat(form.startLon);
+    const availabilityTime = timeToMinutes(form.availabilityTime);
+    const speed = parseFloat(form.speed) || 30;
+
+    if (!Number.isFinite(capacity) || capacity < 1) {
+      setError("Capacity must be a valid number greater than 0.");
+      return;
+    }
+    if (!Number.isFinite(costPerKm) || costPerKm < 0) {
+      setError("Cost per km must be a valid non-negative number.");
+      return;
+    }
+    if (![startLat, startLon].every(Number.isFinite)) {
+      setError("Start location coordinates must be valid numbers.");
+      return;
+    }
+    if (!Number.isFinite(speed) || speed <= 0) {
+      setError("Average speed must be greater than 0.");
+      return;
+    }
+
     setError("");
     const veh = {
       vehicleId: form.vehicleId.trim(),
-      capacity: parseInt(form.capacity),
-      costPerKm: parseFloat(form.costPerKm),
-      startLocation: { lat: parseFloat(form.startLat), lon: parseFloat(form.startLon) },
-      availabilityTime: timeToMinutes(form.availabilityTime),
-      speed: parseFloat(form.speed) || 30,
+      capacity,
+      costPerKm,
+      startLocation: { lat: startLat, lon: startLon },
+      availabilityTime,
+      speed,
       type: form.type,
       category: form.category,
       fuelType: form.fuelType,

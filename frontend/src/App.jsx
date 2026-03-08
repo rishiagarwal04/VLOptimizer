@@ -32,6 +32,10 @@ import { getSolution, submitOptimization, parseExcelFile } from "./api.js";
 
 const defaultStatus = "idle";
 
+function normalizeEntityId(id) {
+  return String(id || "").trim().toLowerCase();
+}
+
 // Build the solution object shape that ResultsSection expects
 function buildSolution(result) {
   const routes = result.routes || [];
@@ -44,7 +48,8 @@ function buildSolution(result) {
   const totalTime = summary.totalTime || 0;
   const vehiclesUsed = summary.vehiclesUsed || routes.length;
   const unassignedCount = summary.unassignedCount || unassigned.length;
-  const globalCost = summary.globalCost || totalMoneyCost;
+  const objectiveCost = summary.objectiveCost || summary.globalCost || totalMoneyCost;
+  const globalCost = summary.globalCost || objectiveCost;
 
   return {
     status: "completed",
@@ -52,6 +57,7 @@ function buildSolution(result) {
     unassigned,
     totalDistance,
     totalMoneyCost,
+    objectiveCost,
     globalCost,
     totalTime,
     vehiclesUsed,
@@ -60,7 +66,7 @@ function buildSolution(result) {
       routes,
       unassigned,
       unassignedRequests: result.unassignedRequests || unassigned,
-      summary: { totalMoneyCost, totalDistance, totalTime, vehiclesUsed, unassignedCount, globalCost, ...summary },
+      summary: { totalMoneyCost, totalDistance, totalTime, vehiclesUsed, unassignedCount, objectiveCost, globalCost, ...summary },
       constraintAnalysis: result.constraintAnalysis || [],
     },
     output: { summary, routes },
@@ -273,20 +279,52 @@ export default function App() {
   // ─── Dynamic Reoptimization Handlers ────────────────────────────────────
 
   const handleAddEmployee = (req) => {
-    setInputData((prev) => ({ ...prev, requests: [...(prev?.requests || []), req] }));
+    let added = false;
+    setInputData((prev) => {
+      const existing = prev?.requests || [];
+      if (existing.some((item) => normalizeEntityId(item.employeeId || item.employee_id) === normalizeEntityId(req.employeeId))) {
+        return prev;
+      }
+      added = true;
+      return { ...prev, requests: [...existing, req] };
+    });
+    if (!added) {
+      setToast({ message: "Employee ID already exists", type: "error" });
+      return false;
+    }
     setToast({ message: "Employee added successfully", type: "success" });
+    return true;
   };
 
   const handleAddVehicle = (veh) => {
-    setInputData((prev) => ({ ...prev, vehicles: [...(prev?.vehicles || []), veh] }));
+    let added = false;
+    setInputData((prev) => {
+      const existing = prev?.vehicles || [];
+      if (existing.some((item) => normalizeEntityId(item.vehicleId || item.vehicle_id) === normalizeEntityId(veh.vehicleId))) {
+        return prev;
+      }
+      added = true;
+      return { ...prev, vehicles: [...existing, veh] };
+    });
+    if (!added) {
+      setToast({ message: "Vehicle ID already exists", type: "error" });
+      return false;
+    }
     setToast({ message: "Vehicle added successfully", type: "success" });
+    return true;
   };
 
   // ─── Stage 4: API Call Trigger ────────────────────────────────────────────
 
   const handleOptimize = async () => {
-    if (!isReady || isSubmitting) return false;
+    if (!isReady || isSubmitting) return { ok: false };
+    const previousStatus = status;
+    const previousSolution = solution;
+    const previousSolutionId = solutionId;
     setSubmitError("");
+    setStatus("processing");
+    setSolutionId("");
+    setSolution({ status: "processing" });
     setIsSubmitting(true);
 
     try {
@@ -309,20 +347,26 @@ export default function App() {
       if (response.status === "success" && response.result) {
         setSolution(buildSolution(response.result));
         setStatus("completed");
+        setSolutionId("");
         if (response.result.summary?.distanceMethodUsed === "haversine_fallback") {
-          setToast({ message: "OSRM API timed out — distances computed using Straight-line (Haversine) instead.", type: "warning" });
+          setToast({ message: "OSRM API failed or timed out — distances computed using Straight-line (Haversine) instead.", type: "warning" });
         }
+        return { ok: true, status: "completed" };
       } else {
         setSolutionId(response.solutionId || response.jobId);
         setStatus(response.status || "processing");
         setSolution({ status: response.status || "processing" });
+        return { ok: true, status: response.status || "processing" };
       }
       setShowResults(true);
-      return true;
     } catch (error) {
       setSubmitError(error.message || "Optimization request failed.");
-      return false;
+      setStatus(previousStatus);
+      setSolution(previousSolution);
+      setSolutionId(previousSolutionId);
+      return { ok: false };
     } finally {
+      setShowResults(true);
       setIsSubmitting(false);
     }
   };
@@ -391,13 +435,19 @@ export default function App() {
         <Toast toast={toast} onDismiss={() => setToast(null)} />
         {showAddEmployee && (
           <AddEmployeeModal
-            onSave={(req) => { handleAddEmployee(req); setShowAddEmployee(false); }}
+            existingEmployeeIds={(inputData?.requests || []).map((req) => req.employeeId || req.employee_id)}
+            onSave={(req) => {
+              if (handleAddEmployee(req)) setShowAddEmployee(false);
+            }}
             onClose={() => setShowAddEmployee(false)}
           />
         )}
         {showAddVehicle && (
           <AddVehicleModal
-            onSave={(veh) => { handleAddVehicle(veh); setShowAddVehicle(false); }}
+            existingVehicleIds={(inputData?.vehicles || []).map((veh) => veh.vehicleId || veh.vehicle_id)}
+            onSave={(veh) => {
+              if (handleAddVehicle(veh)) setShowAddVehicle(false);
+            }}
             onClose={() => setShowAddVehicle(false)}
           />
         )}
@@ -406,10 +456,13 @@ export default function App() {
             inputData={inputData}
             isSubmitting={isSubmitting}
             onConfirm={async () => {
-              const success = await handleOptimize();
-              if (success) {
+              const result = await handleOptimize();
+              if (result?.ok) {
                 setShowRerunConfirm(false);
-                setToast({ message: "Optimization complete!", type: "success" });
+                setToast({
+                  message: result.status === "completed" ? "Optimization complete!" : "Optimization started.",
+                  type: "success",
+                });
               } else {
                 setToast({ message: "Optimization failed. Please try again.", type: "error" });
               }

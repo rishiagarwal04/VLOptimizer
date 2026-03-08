@@ -21,6 +21,7 @@ export default function ResultsPanel({ solution, inputData }) {
 
   // Compute constraint health from constraintAnalysis
   const constraints = data.constraintAnalysis || [];
+  const objectiveCost = data.summary.objectiveCost || data.summary.globalCost || data.summary.totalMoneyCost || 0;
   const onTimeCount = constraints.filter((c) => c.overallStatus === "on_time").length;
   const toleranceCount = constraints.filter((c) => c.overallStatus === "within_tolerance").length;
   const violatedCount = constraints.filter((c) => c.overallStatus === "violated").length;
@@ -127,6 +128,7 @@ export default function ResultsPanel({ solution, inputData }) {
         <div className="summary-stats-v2">
           {[
             { label: "Cost to Company (CTC)", value: `₹${data.summary.totalMoneyCost?.toFixed(0)}`, icon: DollarSign },
+            { label: "Objective Cost", value: `₹${objectiveCost.toFixed(0)}`, icon: TrendingDown },
             { label: "Total Distance", value: `${data.summary.totalDistance?.toFixed(1)} km`, icon: Route },
             { label: "Vehicles Deployed", value: data.summary.vehiclesUsed || 0, icon: Truck },
             { label: "Employees Served", value: `${totalAssigned} / ${constraints.length}`, icon: UserCheck },
@@ -176,14 +178,14 @@ export default function ResultsPanel({ solution, inputData }) {
         );
       })()}
 
-      {/* Distance method fallback notice — only when OSRM was requested but timed out */}
+      {/* Distance method fallback notice — only when OSRM was requested but failed */}
       {data.summary.distanceMethodUsed === "haversine_fallback" && (
         <div className="glass-card fallback-notice">
           <AlertTriangle size={18} color="#f59e0b" />
           <div className="fallback-text">
             <strong>OSRM Unavailable — Straight-line Distances Used</strong>
             <span>
-              The OSRM road-distance API did not respond in time. Distances were computed using
+              The OSRM road-distance API failed or timed out. Distances were computed using
               straight-line (Haversine) instead. Cost estimates are approximate.
             </span>
           </div>

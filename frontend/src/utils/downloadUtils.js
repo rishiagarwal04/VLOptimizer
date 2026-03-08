@@ -13,7 +13,7 @@ export function downloadJSON(solution, inputData) {
     summary: {
       totalRoutes: solution?.data?.routes?.length || 0,
       totalDistance: solution?.data?.summary?.totalDistance || 0,
-      totalCost: solution?.data?.summary?.totalMoneyCost || 0,
+      totalCost: solution?.data?.summary?.objectiveCost || solution?.data?.summary?.globalCost || solution?.data?.summary?.totalMoneyCost || 0,
     },
   };
   const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
@@ -34,6 +34,8 @@ export function downloadExcel(solution, inputData) {
   const data = solution?.data || {};
   const routes = data.routes || [];
   const summary = data.summary || {};
+  const objectiveCost = summary.objectiveCost || summary.globalCost || summary.totalMoneyCost || 0;
+  const penaltyBreakdown = summary.penaltyBreakdown || {};
 
   // ── Sheet 1: Summary ──
   let baselineCost = 0;
@@ -48,6 +50,7 @@ export function downloadExcel(solution, inputData) {
     ["Metric", "Value"],
     ["Report Generated", new Date().toLocaleString()],
     ["Optimized Cost (₹)", optimizedCost.toFixed(2)],
+    ["Objective Cost (₹)", objectiveCost.toFixed(2)],
     ...(baselineCost > 0 ? [
       ["Baseline Cost (₹)", baselineCost.toFixed(2)],
       ["Savings (₹)", savings.toFixed(2)],
@@ -58,6 +61,12 @@ export function downloadExcel(solution, inputData) {
     ["Total Time (min)", (summary.totalTime || 0).toFixed(0)],
     ["Unassigned Employees", summary.unassignedCount || 0],
     ["Penalty Cost (₹)", (summary.totalPenaltyCost || 0).toFixed(2)],
+    ["Penalty - Late Arrival (₹)", (penaltyBreakdown.lateArrival || 0).toFixed(2)],
+    ["Penalty - Sharing (₹)", (penaltyBreakdown.sharing || 0).toFixed(2)],
+    ["Penalty - Vehicle Preference (₹)", (penaltyBreakdown.vehiclePreference || 0).toFixed(2)],
+    ["Penalty - Hard Time Window (₹)", (penaltyBreakdown.maxDelay || 0).toFixed(2)],
+    ["Penalty - Early Arrival (₹)", (penaltyBreakdown.earlyArrival || 0).toFixed(2)],
+    ["Penalty - Unassigned (₹)", (penaltyBreakdown.unassigned || 0).toFixed(2)],
   ];
 
   // ── Sheet 2: Vehicle Routes ──
@@ -133,6 +142,8 @@ export function downloadPDF(solution, inputData) {
   const data = solution?.data || {};
   const routes = data.routes || [];
   const summary = data.summary || {};
+  const objectiveCost = summary.objectiveCost || summary.globalCost || summary.totalMoneyCost || 0;
+  const penaltyBreakdown = summary.penaltyBreakdown || {};
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
@@ -162,6 +173,7 @@ export function downloadPDF(solution, inputData) {
 
   const summaryBody = [
     ["Optimized Cost", `Rs.${optimizedCost.toFixed(2)}`],
+    ["Objective Cost", `Rs.${objectiveCost.toFixed(2)}`],
     ...(baselineCost > 0 ? [
       ["Baseline Cost", `Rs.${baselineCost.toFixed(2)}`],
       ["Savings", `Rs.${savings.toFixed(2)} (${savingsPct}%)`],
@@ -171,6 +183,12 @@ export function downloadPDF(solution, inputData) {
     ["Total Time", `${(summary.totalTime || 0).toFixed(0)} min`],
     ["Unassigned Employees", String(summary.unassignedCount || 0)],
     ["Penalty Cost", `Rs.${(summary.totalPenaltyCost || 0).toFixed(2)}`],
+    ["Penalty - Late Arrival", `Rs.${(penaltyBreakdown.lateArrival || 0).toFixed(2)}`],
+    ["Penalty - Sharing", `Rs.${(penaltyBreakdown.sharing || 0).toFixed(2)}`],
+    ["Penalty - Vehicle Preference", `Rs.${(penaltyBreakdown.vehiclePreference || 0).toFixed(2)}`],
+    ["Penalty - Hard Time Window", `Rs.${(penaltyBreakdown.maxDelay || 0).toFixed(2)}`],
+    ["Penalty - Early Arrival", `Rs.${(penaltyBreakdown.earlyArrival || 0).toFixed(2)}`],
+    ["Penalty - Unassigned", `Rs.${(penaltyBreakdown.unassigned || 0).toFixed(2)}`],
   ];
 
   autoTable(doc, {

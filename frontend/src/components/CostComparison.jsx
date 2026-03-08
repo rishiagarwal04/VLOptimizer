@@ -9,6 +9,7 @@ export default function CostComparison({ solution, inputData }) {
 
   const data = solution.data;
   const optimizedCost = data.summary?.totalMoneyCost || 0;
+  const objectiveCost = data.summary?.objectiveCost || data.summary?.globalCost || optimizedCost;
   
   let baselineCost = 0;
   if (inputData?.baseline?.length) {
@@ -20,9 +21,15 @@ export default function CostComparison({ solution, inputData }) {
   const savingsPercent = hasBaseline ? ((savings / baselineCost) * 100).toFixed(1) : 0;
 
   const totalPenaltyCost = data.summary?.totalPenaltyCost || 0;
+  const exactPenaltyBreakdown = data.summary?.penaltyBreakdown || {};
   const constraints = data.constraintAnalysis || [];
   const unassignedConstraints = constraints.filter((c) => c.overallStatus === "unassigned");
-  const violatedConstraints = constraints.filter((c) => c.overallStatus === "violated");
+  const hasExactMaxDelay = Object.prototype.hasOwnProperty.call(exactPenaltyBreakdown, "maxDelay");
+  const rawViolatedConstraints = constraints.filter((c) => c.overallStatus === "violated");
+  const violatedConstraints =
+    hasExactMaxDelay && (exactPenaltyBreakdown.maxDelay || 0) === 0
+      ? []
+      : rawViolatedConstraints;
   const vehPrefConstraints = constraints.filter((c) => c.vehiclePrefViolated);
   const sharingConstraints = constraints.filter((c) => c.sharingViolated);
   const unassignedCount = unassignedConstraints.length;
@@ -47,22 +54,38 @@ export default function CostComparison({ solution, inputData }) {
   //   excessMinutes × (maxDelayViolationPenalty / 100) × priorityWeight
   //   where priorityWeight = (6 - priority) × 10  (P1→50, P2→40, P3→30, P4→20, P5→10)
   const getPriorityWeight = (p) => (6 - Math.max(1, Math.min(5, p))) * 10;
-  const violatedDetails = violatedConstraints.map((c) => {
-    const toleranceDeadline = (c.lateTime ?? 0) + (c.maxDelay ?? 0);
-    const excessMinutes = Math.max(0, (c.dropoffArrival ?? 0) - toleranceDeadline);
-    const rate = LATE_VIOLATION_PENALTY / 100;
-    const pw = getPriorityWeight(c.priority ?? 3);
-    const amount = excessMinutes * rate * pw;
-    return { employeeId: c.employeeId, excessMinutes, rate, pw, amount, priority: c.priority };
-  });
-  const violatedSubtotal = violatedDetails.reduce((s, d) => s + d.amount, 0);
+  const violatedDetails = hasExactMaxDelay
+    ? []
+    : violatedConstraints.map((c) => {
+        const toleranceDeadline = (c.lateTime ?? 0) + (c.maxDelay ?? 0);
+        const excessMinutes = Math.max(0, (c.dropoffArrival ?? 0) - toleranceDeadline);
+        const rate = LATE_VIOLATION_PENALTY / 100;
+        const pw = getPriorityWeight(c.priority ?? 3);
+        const amount = excessMinutes * rate * pw;
+        return { employeeId: c.employeeId, excessMinutes, rate, pw, amount, priority: c.priority };
+      });
+  const violatedSubtotal = exactPenaltyBreakdown.maxDelay ?? violatedDetails.reduce((s, d) => s + d.amount, 0);
+  const unassignedSubtotal = exactPenaltyBreakdown.unassigned ?? (unassignedCount * UNASSIGNED_PENALTY);
+  const sharingSubtotal = exactPenaltyBreakdown.sharing ?? (sharingViolations * SHARING_PENALTY);
+  const vehiclePrefSubtotal = exactPenaltyBreakdown.vehiclePreference ?? (vehPrefViolations * VEH_PREF_PENALTY);
+  const earlyArrivalSubtotal = exactPenaltyBreakdown.earlyArrival ?? 0;
+  const lateArrivalSubtotal = exactPenaltyBreakdown.lateArrival ?? 0;
 
   const penaltyBreakdown = [
-    { label: "Unassigned employees", count: unassignedCount, weight: UNASSIGNED_PENALTY, subtotal: unassignedCount * UNASSIGNED_PENALTY, color: "#ef4444" },
-    violatedCount > 0 && { label: "Hard time window violations", count: violatedCount, subtotal: violatedSubtotal, color: "#f87171", details: violatedDetails },
-    { label: "Sharing limit violations", count: sharingViolations, weight: SHARING_PENALTY, subtotal: sharingViolations * SHARING_PENALTY, color: "#f97316", note: "≈ per-event; may differ from solver" },
-    { label: "Vehicle pref. violations", count: vehPrefViolations, weight: VEH_PREF_PENALTY, subtotal: vehPrefViolations * VEH_PREF_PENALTY, color: "#a855f7" },
-  ].filter(Boolean).filter((p) => p.count > 0);
+    { label: "Unassigned employees", count: unassignedCount, weight: UNASSIGNED_PENALTY, subtotal: unassignedSubtotal, color: "#ef4444" },
+    {
+      label: "Hard time window violations",
+      count: violatedCount,
+      subtotal: violatedSubtotal,
+      color: "#f87171",
+      details: violatedDetails,
+      note: hasExactMaxDelay ? "exact solver total" : null,
+    },
+    { label: "Late arrival within tolerance", count: 0, subtotal: lateArrivalSubtotal, color: "#fb7185", note: "exact solver total" },
+    { label: "Sharing limit violations", count: sharingViolations, weight: SHARING_PENALTY, subtotal: sharingSubtotal, color: "#f97316", note: "exact solver total" },
+    { label: "Vehicle pref. violations", count: vehPrefViolations, weight: VEH_PREF_PENALTY, subtotal: vehiclePrefSubtotal, color: "#a855f7" },
+    { label: "Early-arrival waiting", count: 0, subtotal: earlyArrivalSubtotal, color: "#38bdf8", note: "exact solver total" },
+  ].filter((p) => (p.count || 0) > 0 || (p.subtotal || 0) > 0);
 
   return (
     <div className="cost-comparison-v2">
@@ -108,6 +131,7 @@ export default function CostComparison({ solution, inputData }) {
           <div className="breakdown-list-v2">
             {[
               { label: "Fuel & Distance", value: `₹${(data.summary?.totalMoneyCost || 0).toFixed(0)}`, icon: DollarSign },
+              { label: "Objective Cost", value: `₹${objectiveCost.toFixed(0)}`, icon: Activity },
               { label: "Fleet Utilization", value: `${data.summary?.vehiclesUsed || 0} active`, icon: BarChart3 },
               { label: "Unassigned Assets", value: data.summary?.unassignedCount || 0, icon: Activity }
             ].map((item, idx) => (
@@ -141,7 +165,7 @@ export default function CostComparison({ solution, inputData }) {
             {showPenaltyBreakdown && (
               <div className="penalty-breakdown-panel">
                 <p className="penalty-explanation">
-                  The optimizer adds <strong>virtual penalty costs</strong> to discourage soft constraint violations — they guide the algorithm towards better solutions but are not real monetary charges. Only the <em>Fuel &amp; Distance</em> cost above represents actual spend.
+                  The optimizer minimizes <strong>Objective Cost = weighted transport cost + weighted time + penalties</strong>. The penalty values below are the <strong>exact solver totals</strong> when available. Only the <em>Fuel &amp; Distance</em> cost above represents actual spend.
                 </p>
                 {penaltyBreakdown.length === 0 ? (
                   <p className="penalty-all-clear">No constraint violations — all penalties are zero.</p>
@@ -154,14 +178,17 @@ export default function CostComparison({ solution, inputData }) {
                             <div className="penalty-item-left">
                               <span className="penalty-dot" style={{ background: p.color }} />
                               <span className="penalty-item-label">{p.label}</span>
-                              <span className="penalty-item-count">×{p.count}</span>
+                              {p.count > 0 && <span className="penalty-item-count">×{p.count}</span>}
                             </div>
                             <div className="penalty-item-right">
                               {p.details ? (
-                                <span className="penalty-subtotal" style={{ color: p.color }}>≈ ₹{p.subtotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                                <span className="penalty-subtotal" style={{ color: p.color }}>
+                                  {p.note ? "" : "≈ "}
+                                  ₹{p.subtotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                </span>
                               ) : (
                                 <>
-                                  <span className="penalty-weight">@ ₹{p.weight.toLocaleString()}{p.note ? ` (${p.note})` : ""}</span>
+                                  {p.weight ? <span className="penalty-weight">@ ₹{p.weight.toLocaleString()}{p.note ? ` (${p.note})` : ""}</span> : <span className="penalty-weight">{p.note || "exact solver total"}</span>}
                                   <span className="penalty-subtotal" style={{ color: p.color }}>₹{p.subtotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                                 </>
                               )}
@@ -212,6 +239,7 @@ export default function CostComparison({ solution, inputData }) {
           {/* Objective Function Weights */}
           <div className="obj-weights-panel">
             <div className="obj-weights-title">Objective Function</div>
+            <div className="obj-current-value">Current objective: <strong>₹{objectiveCost.toLocaleString()}</strong></div>
             <div className="obj-formula">
               minimize &nbsp;<strong>W<sub>C</sub></strong> × Cost &nbsp;+&nbsp; <strong>W<sub>T</sub></strong> × Time &nbsp;+&nbsp; Penalties
             </div>

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp, Settings2, RotateCcw } from "lucide-react";
 
-// Recommended defaults based on typical enterprise fleet costs (INR).
+// Recommended defaults based on typical enterprise fleet costs (₹).
 // Late arrival: ₹15/min is realistic — a 10-min delay costs ₹150, comparable to a short detour.
 // Sharing violation: ₹500 is meaningful but not so high it blocks good routes.
 // Vehicle preference: ₹300 — soft preference, allows overrides when needed.

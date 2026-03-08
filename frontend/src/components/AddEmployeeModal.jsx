@@ -9,7 +9,7 @@ const timeToMinutes = (hhmm) => {
   return (h || 0) * 60 + (m || 0);
 };
 
-export default function AddEmployeeModal({ onSave, onClose }) {
+export default function AddEmployeeModal({ onSave, onClose, existingEmployeeIds = [] }) {
   const [form, setForm] = useState({
     employeeId: "",
     priority: "3",
@@ -35,17 +35,49 @@ export default function AddEmployeeModal({ onSave, onClose }) {
         return;
       }
     }
+    const normalizedId = form.employeeId.trim().toLowerCase();
+    if (existingEmployeeIds.some((id) => String(id || "").trim().toLowerCase() === normalizedId)) {
+      setError("Employee ID already exists. Use a unique employee ID.");
+      return;
+    }
+
+    const pickupLat = parseFloat(form.pickupLat);
+    const pickupLon = parseFloat(form.pickupLon);
+    const dropoffLat = parseFloat(form.dropoffLat);
+    const dropoffLon = parseFloat(form.dropoffLon);
+    const earlyTime = timeToMinutes(form.earlyTime);
+    const lateTime = timeToMinutes(form.lateTime);
+    const load = parseInt(form.load) || 1;
+    const sharingLimit = parseInt(form.sharingLimit) || 100;
+
+    if (![pickupLat, pickupLon, dropoffLat, dropoffLon].every(Number.isFinite)) {
+      setError("Pickup and dropoff coordinates must be valid numbers.");
+      return;
+    }
+    if (lateTime <= earlyTime) {
+      setError("Latest dropoff time must be later than earliest pickup time.");
+      return;
+    }
+    if (load < 1) {
+      setError("Seats required must be at least 1.");
+      return;
+    }
+    if (sharingLimit < 1) {
+      setError("Max co-passengers must be at least 1.");
+      return;
+    }
+
     setError("");
     const req = {
       employeeId: form.employeeId.trim(),
       priority: parseInt(form.priority) || 3,
-      pickup: { lat: parseFloat(form.pickupLat), lon: parseFloat(form.pickupLon) },
-      dropoff: { lat: parseFloat(form.dropoffLat), lon: parseFloat(form.dropoffLon) },
-      earlyTime: timeToMinutes(form.earlyTime),
-      lateTime: timeToMinutes(form.lateTime),
-      load: parseInt(form.load) || 1,
+      pickup: { lat: pickupLat, lon: pickupLon },
+      dropoff: { lat: dropoffLat, lon: dropoffLon },
+      earlyTime,
+      lateTime,
+      load,
       vehiclePreference: form.vehiclePreference,
-      sharingLimit: parseInt(form.sharingLimit) || 100,
+      sharingLimit,
     };
     onSave(req);
   };
